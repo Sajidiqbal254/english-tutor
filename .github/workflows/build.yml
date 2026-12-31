@@ -18,6 +18,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Download the offline English speech model (Vosk, Apache 2.0)
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+          unzip -q model.zip
+          mv vosk-model-small-en-us-0.15 app/src/main/assets/model-en-us
+          cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-en-us/uuid
+          ls app/src/main/assets/model-en-us
+
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
