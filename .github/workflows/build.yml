@@ -8,24 +8,52 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # Speech engine version (sherpa-onnx, Apache 2.0)
+      SHERPA_VERSION: v2.0.3
+      # Whisper model to test. Options to compare later: tiny.en, base.en, small.en
+      WHISPER_MODEL: base.en
     steps:
       - name: Get the code
         uses: actions/checkout@v4
 
       - name: Install Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Download the offline English speech model (Vosk, Apache 2.0)
+      - name: Get the speech engine (native libraries and Kotlin files)
         run: |
-          mkdir -p app/src/main/assets
-          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-          unzip -q model.zip
-          mv vosk-model-small-en-us-0.15 app/src/main/assets/model-en-us
-          cat /proc/sys/kernel/random/uuid > app/src/main/assets/model-en-us/uuid
-          ls app/src/main/assets/model-en-us
+          set -e
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 5 --retry-delay 5 -o android.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}-android.tar.bz2"
+          mkdir android-libs
+          tar xf android.tar.bz2 -C android-libs
+          SO_DIR=$(find android-libs -type d -name arm64-v8a | head -n 1)
+          echo "Libraries found in: $SO_DIR"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
+          cp "$SO_DIR"/*.so "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/"
+          git clone --depth 1 --branch "$SHERPA_VERSION" https://github.com/k2-fsa/sherpa-onnx.git sherpa-src
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/java/com/k2fsa/sherpa/onnx"
+          cp sherpa-src/sherpa-onnx/kotlin-api/*.kt "$GITHUB_WORKSPACE/app/src/main/java/com/k2fsa/sherpa/onnx/"
+          ls -lh "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/"
+
+      - name: Get the Whisper speech model
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 5 --retry-delay 5 -o whisper.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-${WHISPER_MODEL}.tar.bz2"
+          tar xf whisper.tar.bz2
+          D="sherpa-onnx-whisper-${WHISPER_MODEL}"
+          ls -lh "$D"
+          A="$GITHUB_WORKSPACE/app/src/main/assets/whisper"
+          mkdir -p "$A"
+          cp "$D"/*encoder.int8.onnx "$A/encoder.onnx"
+          cp "$D"/*decoder.int8.onnx "$A/decoder.onnx"
+          cp "$D"/*tokens.txt "$A/tokens.txt"
+          ls -lh "$A"
 
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4

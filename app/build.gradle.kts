@@ -12,8 +12,8 @@ android {
         applicationId = "com.englishtutor.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         // Only 64-bit ARM phones (almost all 4GB phones)
         ndk { abiFilters += listOf("arm64-v8a") }
     }
@@ -33,6 +33,10 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        // Model files must not be compressed so they load quickly
+        noCompress += listOf("onnx")
+    }
 }
 
 dependencies {
@@ -41,8 +45,4 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-
-    // Offline speech recognition (Vosk)
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
-    implementation("com.alphacephei:vosk-android:0.3.47")
 }
